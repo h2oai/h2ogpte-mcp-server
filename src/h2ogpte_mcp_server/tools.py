@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from fastmcp import FastMCP, Context
 from fastmcp.tools import Tool
@@ -49,14 +50,14 @@ async def update_collection_thumbnail(collection_id: str, file: str, context: Co
 async def register_custom_tools(mcp: FastMCP):
     tools = await mcp.get_tools()
     if "upload_file" in tools:
-        print("Overriding upload_file tool")
+        print("Overriding upload_file tool", file=sys.stderr)
         mcp.remove_tool("upload_file")
         tool = tools["upload_file"]
         tool = Tool.from_function(name="upload_file", description=tool.description, fn=upload_file)
         mcp.add_tool(tool)
         
     if "update_collection_thumbnail" in tools:
-        print("Overriding update_collection_thumbnail tool")
+        print("Overriding update_collection_thumbnail tool", file=sys.stderr)
         mcp.remove_tool("update_collection_thumbnail")  
         tool = tools["update_collection_thumbnail"]
         tool = Tool.from_function(name="update_collection_thumbnail", description=tool.description, fn=update_collection_thumbnail)

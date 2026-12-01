@@ -1,3 +1,4 @@
+import sys
 import httpx
 import yaml
 from fastmcp import FastMCP
@@ -13,7 +14,8 @@ from .ssl_utils import build_ssl_context
 from typing import List
 
 async def start_server():
-    print(f"Starting H2OGPTe MCP API server with endpoint set '{settings.endpoint_set.value}'.")
+    # Diagnostics go to stderr: stdout is the MCP stdio channel (h2oai/h2ogpte#12739).
+    print(f"Starting H2OGPTe MCP API server with endpoint set '{settings.endpoint_set.value}'.", file=sys.stderr)
     mux_service_url = settings.server_url
 
     # Built once and shared by both clients: it adds H2OGPTE_CA_BUNDLE to the
@@ -65,7 +67,7 @@ async def start_server():
             raise ValueError("Custom endpoint set file is not set. Please set the CUSTOM_ENDPOINT_SET_FILE environment variable.")
         with open(settings.custom_endpoint_set_file, "r") as f:
             custom_endpoints = [endpoint.strip() for endpoint in f.readlines()]
-            print(f"Custom endpoints: {custom_endpoints}")
+            print(f"Custom endpoints: {custom_endpoints}", file=sys.stderr)
             await reduce_tools_and_resources(mcp, custom_endpoints)
     elif settings.endpoint_set == EndpointSet.ALL:
         pass
@@ -95,7 +97,7 @@ async def remove_create_job_tools(mcp: FastMCP):
     tools = await mcp.get_tools()
     for tool in tools.keys():
         if tool.startswith("create_") and tool.endswith("_job"):
-            print(f"Skipping tool {tool}")
+            print(f"Skipping tool {tool}", file=sys.stderr)
             mcp.remove_tool(tool)
 
 
@@ -103,7 +105,7 @@ async def reduce_tools_and_resources(mcp: FastMCP, endpoints: List[str]):
     tools = await mcp.get_tools()
     for tool in tools.keys():
         if tool not in endpoints:
-            print(f"Skipping tool {tool}")
+            print(f"Skipping tool {tool}", file=sys.stderr)
             mcp.remove_tool(tool)
 
     resources = await mcp.get_resources()
@@ -114,10 +116,10 @@ async def reduce_tools_and_resources(mcp: FastMCP, endpoints: List[str]):
         if resource_name in endpoints:
             mcp.add_resource(resource)
         else:
-            print(f"Skipping resource {resource_name}")
+            print(f"Skipping resource {resource_name}", file=sys.stderr)
 
     for resource_template_name, resource_template in resource_templates.items():
         if resource_template_name in endpoints:
             mcp.add_resource_template(resource_template)
         else:
-            print(f"Skipping resource template {resource_template_name}")
+            print(f"Skipping resource template {resource_template_name}", file=sys.stderr)
