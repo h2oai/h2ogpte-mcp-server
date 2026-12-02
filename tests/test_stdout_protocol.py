@@ -27,8 +27,14 @@ def _spec(tmp_path, unused_operations):
 
 
 def test_stdout_carries_only_protocol_messages(tmp_path):
+    # Drop inherited server and trust settings so only the ones below apply.
+    inherited = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("H2OGPTE_", "SSL_CERT_")) and k != "REQUESTS_CA_BUNDLE"
+    }
     env = {
-        **os.environ,
+        **inherited,
         "PYTHONPATH": SRC,
         "H2OGPTE_API_KEY": "test",
         "H2OGPTE_SERVER_URL": "https://127.0.0.1:9",
