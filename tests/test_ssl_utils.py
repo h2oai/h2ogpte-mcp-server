@@ -304,6 +304,16 @@ def test_setting_and_env_naming_the_same_file_loads_it_once(tmp_path, capsys):
     assert "Trusting additional CA bundle" not in capsys.readouterr().err
 
 
+def test_explicit_bundle_expands_the_home_directory(tmp_path, monkeypatch):
+    ca, _ = _make_ca(tmp_path, "home-ca")
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    # MCP client configs such as Claude Desktop's do not expand ~ themselves.
+    context = build_ssl_context(f"~/{ca.name}", env={})
+
+    assert "home-ca" in _common_names(context)
+
+
 def test_missing_explicit_bundle_is_fatal(tmp_path):
     # Falling back to certifi here would start the server in exactly the state
     # H2OGPTE_CA_BUNDLE was set to fix, and every request would then fail with

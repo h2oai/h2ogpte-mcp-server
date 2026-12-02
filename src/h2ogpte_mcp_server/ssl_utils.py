@@ -105,7 +105,7 @@ def build_ssl_context(
     # (source, path, required). Only the explicit setting is required: the rest
     # are inherited from the environment or passed by callers as a convenience.
     additions: List[Tuple[str, str, bool]] = [
-        ("H2OGPTE_CA_BUNDLE", _clean(ca_bundle), True)
+        ("H2OGPTE_CA_BUNDLE", os.path.expanduser(_clean(ca_bundle)), True)
     ]
     if seed_path is None:
         additions += [
