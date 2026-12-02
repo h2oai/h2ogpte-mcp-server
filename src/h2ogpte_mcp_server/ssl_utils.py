@@ -121,6 +121,13 @@ def build_ssl_context(
         seen.add(path)
 
         is_dir = os.path.isdir(path)
+        if required and is_dir:
+            # OpenSSL reads a capath lazily, so an empty or unhashed directory
+            # would load fine and only fail at the handshake.
+            raise ValueError(
+                f"CA bundle from {source} is a directory: {path}. Point it at "
+                f"a PEM file, or use SSL_CERT_DIR for a hashed CA directory."
+            )
         if not is_dir and not os.path.isfile(path):
             if required:
                 raise ValueError(
@@ -138,7 +145,7 @@ def build_ssl_context(
             if required:
                 raise ValueError(
                     f"CA bundle from {source} could not be loaded ({path}): "
-                    f"{e}. It must be a PEM bundle or a hashed CA directory."
+                    f"{e}. It must be a PEM bundle."
                 ) from e
             _warn(f"could not load CA bundle from {source} ({path}): {e}")
             continue

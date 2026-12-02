@@ -315,6 +315,22 @@ def test_unreadable_explicit_bundle_is_fatal(tmp_path):
         build_ssl_context(str(junk), env={})
 
 
+@pytest.mark.parametrize("hashed", [False, True])
+def test_explicit_bundle_directory_is_fatal(tmp_path, hashed):
+    ca, _ = _make_ca(tmp_path, "dir-bundle-ca")
+    if hashed:
+        ca_dir = _hashed_ca_dir(tmp_path, ca)
+    else:
+        ca_dir = tmp_path / "unhashed"
+        ca_dir.mkdir()
+        (ca_dir / "ca.pem").write_bytes(ca.read_bytes())
+
+    # A capath loads without error even when OpenSSL can find nothing in it,
+    # so a directory would pass the fail-fast check and fail at the handshake.
+    with pytest.raises(ValueError, match="H2OGPTE_CA_BUNDLE is a directory"):
+        build_ssl_context(str(ca_dir), env={})
+
+
 @pytest.mark.parametrize(
     "env_var", ["SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE"]
 )
