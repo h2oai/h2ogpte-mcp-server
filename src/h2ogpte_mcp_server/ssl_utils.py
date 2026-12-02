@@ -50,7 +50,11 @@ def _seed_context(env: Mapping[str, str]) -> Tuple[ssl.SSLContext, Optional[str]
         path = _clean(env.get(name))
         if not path:
             continue
-        is_dir = os.path.isdir(path)
+        # OpenSSL reads SSL_CERT_DIR as a list of directories, so pass it whole.
+        if name == "SSL_CERT_DIR":
+            is_dir = any(os.path.isdir(p) for p in path.split(os.pathsep))
+        else:
+            is_dir = os.path.isdir(path)
         if not is_dir and not os.path.isfile(path):
             _warn(f"CA bundle from {name} not found, ignoring: {path}")
             continue

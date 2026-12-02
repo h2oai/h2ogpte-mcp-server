@@ -1,4 +1,5 @@
 import contextlib
+import os
 import socket
 import ssl
 import subprocess
@@ -244,6 +245,23 @@ def test_ssl_cert_dir_replaces_the_trust_store(tmp_path):
             certifi_context = ssl.create_default_context(cafile=certifi.where())
             certifi_context.minimum_version = ssl.TLSVersion.TLSv1_2
             _handshake(certifi_context, port)
+
+
+def test_ssl_cert_dir_accepts_a_list_of_directories(tmp_path):
+    other_ca, _ = _make_ca(tmp_path, "list-other-ca")
+    ca, ca_key = _make_ca(tmp_path, "list-ca")
+    first = _hashed_ca_dir(tmp_path, other_ca, name="cadir-a")
+    second = _hashed_ca_dir(tmp_path, ca, name="cadir-b")
+    server_cert, server_key = _make_server_cert(tmp_path, ca, ca_key)
+
+    # OpenSSL, and so httpx, read SSL_CERT_DIR as a colon-separated list.
+    context = build_ssl_context(
+        None, env={"SSL_CERT_DIR": f"{first}{os.pathsep}{second}"}
+    )
+
+    assert context.cert_store_stats()["x509"] == 0
+    with _tls_server(server_cert, server_key) as port:
+        assert _handshake(context, port)["subject"]
 
 
 def test_ssl_cert_file_wins_over_ssl_cert_dir(tmp_path):
