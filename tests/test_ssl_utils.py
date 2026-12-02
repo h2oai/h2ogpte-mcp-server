@@ -27,6 +27,11 @@ def _make_ca(tmp_path, name):
             "1",
             "-subj",
             f"/CN={name}",
+            # Python 3.13+ verifies with VERIFY_X509_STRICT, which needs these.
+            "-addext",
+            "basicConstraints=critical,CA:TRUE",
+            "-addext",
+            "keyUsage=critical,keyCertSign,cRLSign",
             "-keyout",
             str(key),
             "-out",
