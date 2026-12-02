@@ -1,7 +1,7 @@
 import os
 import ssl
 import sys
-from typing import Iterable, List, Mapping, Optional, Tuple
+from typing import List, Mapping, Optional, Tuple
 
 import certifi
 
@@ -78,7 +78,6 @@ def _seed_context(env: Mapping[str, str]) -> Tuple[ssl.SSLContext, Optional[str]
 def build_ssl_context(
     ca_bundle: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
-    extra_paths: Optional[Iterable[str]] = None,
 ) -> ssl.SSLContext:
     """Build the TLS context used to reach the h2oGPTe server.
 
@@ -103,7 +102,7 @@ def build_ssl_context(
     context, seed_path = _seed_context(env)
 
     # (source, path, required). Only the explicit setting is required: the rest
-    # are inherited from the environment or passed by callers as a convenience.
+    # are inherited from the environment.
     additions: List[Tuple[str, str, bool]] = [
         ("H2OGPTE_CA_BUNDLE", os.path.expanduser(_clean(ca_bundle)), True)
     ]
@@ -112,7 +111,6 @@ def build_ssl_context(
             (name, _clean(env.get(name)), False)
             for name in ADDITIONAL_CA_BUNDLE_ENV_VARS
         ]
-    additions += [("extra_paths", _clean(p), False) for p in (extra_paths or [])]
 
     seen = {seed_path} if seed_path else set()
     for source, path, required in additions:
