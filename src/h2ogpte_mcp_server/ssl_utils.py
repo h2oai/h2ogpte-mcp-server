@@ -13,8 +13,8 @@ import certifi
 TRUST_STORE_ENV_VARS = ("SSL_CERT_FILE", "SSL_CERT_DIR")
 
 # The requests-flavored spelling, which enterprise images commonly set alongside
-# the two above. httpx never reads it, so adding it to the trust store extends
-# what would otherwise be trusted instead of inverting anyone's configuration.
+# the two above. httpx never reads it, so it is added only on top of certifi:
+# on a store SSL_CERT_* replaced it would bring back roots the operator dropped.
 ADDITIONAL_CA_BUNDLE_ENV_VARS = ("REQUESTS_CA_BUNDLE",)
 
 
@@ -84,8 +84,9 @@ def build_ssl_context(
 
     The context starts from whichever trust store applies (SSL_CERT_FILE or
     SSL_CERT_DIR when set, certifi otherwise, see ``_seed_context``) and *adds*
-    H2OGPTE_CA_BUNDLE and REQUESTS_CA_BUNDLE on top of it, so a bundle holding
-    only the internal CA still leaves public certificates verifiable.
+    H2OGPTE_CA_BUNDLE on top of it, so a bundle holding only the internal CA
+    still leaves public certificates verifiable. REQUESTS_CA_BUNDLE is added
+    only to a certifi store, never to one SSL_CERT_* narrowed.
 
     H2OGPTE_CA_BUNDLE is an explicit choice, so a path that does not exist, or
     is not a readable PEM bundle, raises: falling back to certifi would start
@@ -102,9 +103,11 @@ def build_ssl_context(
     additions: List[Tuple[str, str, bool]] = [
         ("H2OGPTE_CA_BUNDLE", _clean(ca_bundle), True)
     ]
-    additions += [
-        (name, _clean(env.get(name)), False) for name in ADDITIONAL_CA_BUNDLE_ENV_VARS
-    ]
+    if seed_path is None:
+        additions += [
+            (name, _clean(env.get(name)), False)
+            for name in ADDITIONAL_CA_BUNDLE_ENV_VARS
+        ]
     additions += [("extra_paths", _clean(p), False) for p in (extra_paths or [])]
 
     seen = {seed_path} if seed_path else set()

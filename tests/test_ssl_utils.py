@@ -199,6 +199,19 @@ def test_requests_ca_bundle_is_added_on_top_of_certifi(tmp_path):
     assert "requests-ca" in _common_names(context)
 
 
+def test_requests_ca_bundle_does_not_widen_a_replaced_store(tmp_path):
+    internal_ca, _ = _make_ca(tmp_path, "pinned-ca")
+
+    # Images commonly point REQUESTS_CA_BUNDLE at the full system bundle; adding
+    # it to a store SSL_CERT_FILE pinned would bring every public root back.
+    context = build_ssl_context(
+        None,
+        env={"SSL_CERT_FILE": str(internal_ca), "REQUESTS_CA_BUNDLE": certifi.where()},
+    )
+
+    assert _common_names(context) == ["pinned-ca"]
+
+
 def test_ssl_cert_file_replaces_the_trust_store(tmp_path):
     ca, _ = _make_ca(tmp_path, "file-ca")
 
