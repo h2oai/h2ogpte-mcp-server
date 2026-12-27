@@ -9,6 +9,11 @@ class EndpointSet(Enum):
     ALL_WITHOUT_ASYNC_INGEST = "all_without_async_ingest"
     CUSTOM = "custom"
 
+class Transport(Enum):
+    STDIO = "stdio"
+    STREAMABLE_HTTP = "streamable-http"
+    SSE = "sse"
+
 class Settings(BaseSettings):
     server_url: str = Field("https://h2ogpte.genai.h2o.ai")
     api_key: str = Field()
@@ -20,6 +25,11 @@ class Settings(BaseSettings):
     # server_url behind a private CA. SSL_CERT_FILE, SSL_CERT_DIR and
     # REQUESTS_CA_BUNDLE are honored too; see ssl_utils.
     ca_bundle: Optional[str] = Field(None)
+    transport: Transport = Field(Transport.STDIO)
+    # Used only by the HTTP transports. Every client that can reach the endpoint
+    # acts with api_key, so listen on loopback unless told otherwise.
+    http_host: str = Field("127.0.0.1")
+    http_port: int = Field(8000, ge=1, le=65535)
 
     @field_validator("server_url")
     @classmethod

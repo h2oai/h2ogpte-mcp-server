@@ -42,6 +42,23 @@ make install
 - **H2OGPTE_CUSTOM_OPENAPI_SPEC_FILE** - A path to OpenAPI spec file in YAML format describing REST API of the H2OGPTe server. If not specified, the file is obtained from the H2OGPTe server itself. This environement variable should be used only for debugging purposes.
 - **H2OGPTE_CA_BUNDLE** - A path to an extra PEM CA bundle file to trust on top of the default roots when connecting to the H2OGPTe server. Needed when the server is behind a private certificate authority. `SSL_CERT_FILE`, `SSL_CERT_DIR` and `REQUESTS_CA_BUNDLE` are honored as well, with the trust semantics described in [Connecting to a server behind a private CA](#connecting-to-a-server-behind-a-private-ca).
 
+- **H2OGPTE_TRANSPORT** - The transport used to talk to MCP clients. Possible values are `stdio` (default), `streamable-http` and `sse`. See [Running over HTTP](#running-over-http).
+- **H2OGPTE_HTTP_HOST** - The address to listen on with the `streamable-http` and `sse` transports. Default value is `127.0.0.1`.
+- **H2OGPTE_HTTP_PORT** - The port to listen on with the `streamable-http` and `sse` transports. Default value is `8000`.
+
+### Running over HTTP
+
+By default, the MCP client starts the server as a subprocess and talks to it over stdio. To run it as a standalone HTTP server instead, set `H2OGPTE_TRANSPORT`:
+
+```sh
+H2OGPTE_API_KEY=sk-... H2OGPTE_TRANSPORT=streamable-http h2ogpte-mcp-server
+```
+
+The endpoint is `http://127.0.0.1:8000/mcp` for `streamable-http` and `http://127.0.0.1:8000/sse` for `sse`. Prefer `streamable-http`: SSE is deprecated in the MCP specification and is meant for clients that do not support streamable HTTP yet.
+
+- **The server does not authenticate MCP clients.** Every client that can reach the endpoint acts with the configured `H2OGPTE_API_KEY`. Before setting `H2OGPTE_HTTP_HOST` to anything other than a loopback address, put the server behind a proxy that authenticates clients and terminates TLS.
+- The `upload_file` and `update_collection_thumbnail` tools are not available over HTTP. They open a path on the machine running the server, so a remote client could use them to read the server's files.
+
 ### Connecting to a server behind a private CA
 
 An H2OGPTe deployment on an internal certificate authority serves a certificate that the public roots do not chain to, so the server fails at startup:

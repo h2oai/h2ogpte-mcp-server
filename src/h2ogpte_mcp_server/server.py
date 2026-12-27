@@ -6,12 +6,19 @@ from fastmcp.server.openapi import FastMCPOpenAPI
 from fastmcp.utilities.openapi import OpenAPIParser
 from fastmcp.server.openapi import MCPType, RouteMap
 from fastmcp.resources.resource_manager import ResourceManager
+from starlette.middleware import Middleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .settings import settings, basic_endpoints
 from .tools import register_custom_tools
-from .settings import EndpointSet
+from .settings import EndpointSet, Transport
 from .spec_utils import relax_nullable_enums
 from .ssl_utils import build_ssl_context
 from typing import List
+
+LOOPBACK_HOSTS = ["127.0.0.1", "localhost"]
+
+# These tools take a path and open it on the machine running this server.
+LOCAL_FILE_TOOLS = ["upload_file", "update_collection_thumbnail"]
 
 async def start_server():
     # Diagnostics go to stderr: stdout is the MCP stdio channel (h2oai/h2ogpte#12739).
@@ -72,7 +79,42 @@ async def start_server():
     elif settings.endpoint_set == EndpointSet.ALL:
         pass
 
-    await mcp.run_async()
+    if settings.transport == Transport.STDIO:
+        await mcp.run_async()
+    else:
+        await remove_local_file_tools(mcp)
+        await run_http(mcp)
+
+
+async def run_http(mcp: FastMCP):
+    middleware = []
+    if settings.http_host in LOOPBACK_HOSTS:
+        # Without a Host check, a web page could reach the loopback endpoint
+        # from the user's browser through DNS rebinding.
+        middleware.append(Middleware(TrustedHostMiddleware, allowed_hosts=LOOPBACK_HOSTS))
+    else:
+        print(
+            f"WARNING: listening on {settings.http_host} without authentication. Every client that can "
+            "reach this endpoint can use the configured H2OGPTe API key.",
+            file=sys.stderr,
+        )
+    await mcp.run_async(
+        transport=settings.transport.value,
+        host=settings.http_host,
+        port=settings.http_port,
+        middleware=middleware,
+    )
+
+
+async def remove_local_file_tools(mcp: FastMCP):
+    # Over stdio the client and the server share a machine. Over HTTP they may
+    # not, and a client could read any file this process has access to.
+    tools = await mcp.get_tools()
+    for tool in LOCAL_FILE_TOOLS:
+        if tool in tools:
+            print(f"Skipping tool {tool}: not available over HTTP", file=sys.stderr)
+            mcp.remove_tool(tool)
+
 
 async def load_openapi_spec(mux_service_url, ssl_context):
     if settings.custom_openapi_spec_file:
